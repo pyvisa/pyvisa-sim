@@ -6,7 +6,7 @@
 
 """
 
-from typing import Tuple
+from typing import Any, Tuple
 
 from pyvisa import constants, rname
 
@@ -22,6 +22,15 @@ class SerialInstrumentSession(session.MessageBasedSession):
         self.attrs[constants.ResourceAttribute.interface_number] = int(
             self.parsed.board
         )
+
+    def get_attribute(
+        self, attribute: constants.ResourceAttribute
+    ) -> Tuple[Any, constants.StatusCode]:
+        # VI_ATTR_ASRL_AVAIL_NUM reports how many bytes can be read without
+        # blocking, i.e. the bytes currently queued in the simulated device.
+        if attribute == constants.VI_ATTR_ASRL_AVAIL_NUM:
+            return self.device.bytes_in_output_buffer, constants.StatusCode.success
+        return super().get_attribute(attribute)
 
     def write(self, data: bytes) -> Tuple[int, constants.StatusCode]:
         send_end, _ = self.get_attribute(constants.ResourceAttribute.send_end_enabled)

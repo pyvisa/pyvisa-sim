@@ -268,6 +268,11 @@ class Device(Component):
         finally:
             self._input_buffer = bytearray()
 
+    @property
+    def bytes_in_output_buffer(self) -> int:
+        """Number of response bytes waiting to be read from the device."""
+        return sum(len(buffer) for buffer in self._output_buffers)
+
     def read(self) -> Tuple[bytes, bool]:
         """
         Return a single byte from the output buffer and whether it is accompanied by an
