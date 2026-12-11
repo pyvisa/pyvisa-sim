@@ -12,7 +12,16 @@ from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple, TypeVar
 import stringparser
 
 from .common import logger
-from .component import Component, OptionalBytes, OptionalStr, Property, T, to_bytes
+from .component import (
+    Component,
+    OptionalBytes,
+    OptionalStr,
+    Property,
+    QueryAliases,
+    T,
+    iter_queries,
+    to_bytes,
+)
 
 if TYPE_CHECKING:
     from .devices import Device
@@ -87,7 +96,7 @@ class Channels(Component):
         super().reset()
         self._selected = None
 
-    def add_dialogue(self, query: str, response: str) -> None:
+    def add_dialogue(self, query: QueryAliases, response: str) -> None:
         """Add dialogue to channel.
 
         Parameters
@@ -98,14 +107,15 @@ class Channels(Component):
             Response sent in response to a query.
 
         """
-        self._dialogues["__default__"][to_bytes(query)] = to_bytes(response)
+        for q in iter_queries(query):
+            self._dialogues["__default__"][to_bytes(q)] = to_bytes(response)
 
     def add_property(
         self,
         name: str,
         default_value: str,
-        getter_pair: Optional[Tuple[str, str]],
-        setter_triplet: Optional[Tuple[str, OptionalStr, OptionalStr]],
+        getter_pair: Optional[Tuple[QueryAliases, str]],
+        setter_triplet: Optional[Tuple[QueryAliases, OptionalStr, OptionalStr]],
         specs: Dict[str, str],
     ) -> None:
         """Add property to channel
@@ -129,13 +139,15 @@ class Channels(Component):
 
         if getter_pair:
             query, response = getter_pair
-            self._getters["__default__"][to_bytes(query)] = name, response
+            for q in iter_queries(query):
+                self._getters["__default__"][to_bytes(q)] = name, response
 
         if setter_triplet:
             query, response_, error = setter_triplet
-            self._setters.append(
-                (name, stringparser.Parser(query), to_bytes(response_), to_bytes(error))
-            )
+            for q in iter_queries(query):
+                self._setters.append(
+                    (name, stringparser.Parser(q), to_bytes(response_), to_bytes(error))
+                )
 
     def match(self, query: bytes) -> Optional[OptionalBytes]:
         """Try to find a match for a query in the channel commands."""

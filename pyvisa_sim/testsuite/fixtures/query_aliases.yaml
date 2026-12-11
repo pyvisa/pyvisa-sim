@@ -1,0 +1,57 @@
+spec: "1.1"
+devices:
+  scpi device:
+    eom:
+      ASRL INSTR:
+        q: "\n"
+        r: "\n"
+      TCPIP INSTR:
+        q: "\n"
+        r: "\n"
+    error: ERROR
+    dialogues:
+      - q: ["*IDN?", "*idn?"]
+        r: "SCPI,ALIAS,0,1.0"
+    properties:
+      function_shape:
+        default: DC
+        getter:
+          q:
+            - ":SOURCE1:FUNCTION:SHAPE?"
+            - ":SOUR1:FUNC:SHAP?"
+            - ":FUNC?"
+          r: "{}"
+        setter:
+          q:
+            - ":SOURCE1:FUNCTION:SHAPE {}"
+            - ":SOUR1:FUNC:SHAP {}"
+            - ":FUNC {}"
+          r: OK
+        specs:
+          type: str
+          valid: [DC, PULS]
+    channels:
+      channel:
+        ids: [1, 2]
+        can_select: True
+        dialogues:
+          - q: ["CH{ch_id}:NAME?", "CHANNEL{ch_id}:NAME?"]
+            r: "OUT"
+        properties:
+          voltage:
+            default: 1.0
+            getter:
+              q: ["CH{ch_id}:VOLT?", "CHANNEL{ch_id}:VOLTAGE?"]
+              r: "{:.2f}"
+            setter:
+              q: ["CH{ch_id}:VOLT {:.2f}", "CHANNEL{ch_id}:VOLTAGE {:.2f}"]
+            specs:
+              type: float
+              min: 0
+              max: 10
+
+resources:
+  TCPIP::localhost:5555::INSTR:
+    device: scpi device
+  ASRL7::INSTR:
+    device: scpi device

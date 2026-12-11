@@ -113,6 +113,17 @@ response will be given by the device as well.
 
 You can have as many items as you want.
 
+A query (**q**) can also be a list of alternatives. The device then gives the
+same response to each of them. This is handy for instruments that accept
+several forms of the same command, such as the short and long forms of a SCPI
+command:
+
+.. code-block:: yaml
+
+    dialogues:
+      - q: ["*IDN?", "*idn?"]
+        r: "LSG Serial #1234"
+
 
 properties
 ~~~~~~~~~~
@@ -157,6 +168,21 @@ specify an error-specific error message for this setter as:
 .. code-block:: yaml
 
             e: Some other error message.
+
+As for dialogues, the **q** of a getter or a setter can be a list of
+alternative queries. All of them read or write the same property:
+
+.. code-block:: yaml
+
+    properties:
+      function_shape:
+        default: DC
+        getter:
+          q: [":SOURCE1:FUNCTION:SHAPE?", ":SOUR1:FUNC:SHAP?", ":FUNC?"]
+          r: "{}"
+        setter:
+          q: [":SOURCE1:FUNCTION:SHAPE {}", ":SOUR1:FUNC:SHAP {}", ":FUNC {}"]
+          r: OK
 
 Finally you can specify the specs of the property:
 

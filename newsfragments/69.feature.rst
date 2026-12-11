@@ -1,0 +1,3 @@
+Allow ``q`` in dialogues, getters and setters to be a list of alternative
+queries, so one property can answer to several command forms (for example the
+short and long forms of a SCPI command).
