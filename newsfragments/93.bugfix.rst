@@ -1,0 +1,2 @@
+Support ``bytes_in_buffer`` (``VI_ATTR_ASRL_AVAIL_NUM``) on simulated serial
+resources by reporting the number of response bytes waiting to be read.

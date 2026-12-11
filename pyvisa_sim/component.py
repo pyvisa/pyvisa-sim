@@ -13,9 +13,11 @@ from typing import (
     Dict,
     Final,
     Generic,
+    Iterator,
     List,
     Literal,
     Optional,
+    Sequence,
     Set,
     Tuple,
     Type,
@@ -105,6 +107,28 @@ def to_bytes(val):
 
     partitioned_string = re.split(r"(BYTES\([^)]+\))", val)
     return b"".join(map(_single_to_bytes, partitioned_string))
+
+
+QueryAliases: TypeAlias = Union[str, Sequence[str]]
+
+
+def iter_queries(query: QueryAliases) -> Iterator[str]:
+    """Iterate over the query strings accepted for a dialogue, getter or setter.
+
+    A query may be given either as a single string or as a sequence of
+    alternative strings, for example to accept both the short and the long
+    form of a SCPI command (``:FUNC?`` and ``:FUNCTION?``).
+
+    """
+    if isinstance(query, str):
+        yield query
+        return
+    if not query:
+        raise ValueError("At least one query must be provided.")
+    for q in query:
+        if not isinstance(q, str):
+            raise TypeError(f"Queries must be strings, got {q!r}")
+        yield q
 
 
 T = TypeVar("T", int, float, str)
@@ -272,25 +296,27 @@ class Component:
         for prop in self._properties.values():
             prop.reset()
 
-    def add_dialogue(self, query: str, response: str) -> None:
+    def add_dialogue(self, query: QueryAliases, response: str) -> None:
         """Add dialogue to device.
 
         Parameters
         ----------
-        query : str
-            Query to which the dialog answers to.
+        query : str or Sequence[str]
+            Query to which the dialog answers to. A sequence of strings
+            registers the same response for every alternative.
         response : str
             Response to the dialog query.
 
         """
-        self._dialogues[to_bytes(query)] = to_bytes(response)
+        for q in iter_queries(query):
+            self._dialogues[to_bytes(q)] = to_bytes(response)
 
     def add_property(
         self,
         name: str,
         default_value: str,
-        getter_pair: Optional[Tuple[str, str]],
-        setter_triplet: Optional[Tuple[str, OptionalStr, OptionalStr]],
+        getter_pair: Optional[Tuple[QueryAliases, str]],
+        setter_triplet: Optional[Tuple[QueryAliases, OptionalStr, OptionalStr]],
         specs: Dict[str, str],
     ):
         """Add property to device
@@ -314,13 +340,15 @@ class Component:
 
         if getter_pair:
             query, response = getter_pair
-            self._getters[to_bytes(query)] = name, response
+            for q in iter_queries(query):
+                self._getters[to_bytes(q)] = name, response
 
         if setter_triplet:
             query, response_, error = setter_triplet
-            self._setters.append(
-                (name, stringparser.Parser(query), to_bytes(response_), to_bytes(error))
-            )
+            for q in iter_queries(query):
+                self._setters.append(
+                    (name, stringparser.Parser(q), to_bytes(response_), to_bytes(error))
+                )
 
     def match(self, query: bytes) -> Optional[OptionalBytes]:
         """Try to find a match for a query in the instrument commands."""

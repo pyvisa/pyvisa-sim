@@ -16,6 +16,7 @@ from typing import (
     BinaryIO,
     Dict,
     Generic,
+    List,
     Literal,
     Mapping,
     TextIO,
@@ -63,17 +64,26 @@ class SimpleChainmap(Generic[K, V]):
         raise KeyError(key)
 
 
-def _get_pair(dd: Dict[str, str]) -> Tuple[str, str]:
+def _get_query(q: Union[str, List[str]]) -> Union[str, List[str]]:
+    """Return a query, or a list of alternative queries, with spaces stripped."""
+    if isinstance(q, str):
+        return q.strip(" ")
+    if isinstance(q, list) and q and all(isinstance(e, str) for e in q):
+        return [e.strip(" ") for e in q]
+    raise ValueError("q must be a string or a non-empty list of strings, got %r" % (q,))
+
+
+def _get_pair(dd: Dict[str, Any]) -> Tuple[Any, str]:
     """Return a pair from a dialogue dictionary."""
-    return dd["q"].strip(" "), dd["r"].strip(" ") if "r" in dd else NoResponse  # type: ignore[return-value]
+    return _get_query(dd["q"]), dd["r"].strip(" ") if "r" in dd else NoResponse  # type: ignore[return-value]
 
 
 def _get_triplet(
-    dd: Dict[str, str],
-) -> Tuple[str, Union[str, Literal[Responses.NO]], Union[str, Literal[Responses.NO]]]:
+    dd: Dict[str, Any],
+) -> Tuple[Any, Union[str, Literal[Responses.NO]], Union[str, Literal[Responses.NO]]]:
     """Return a triplet from a dialogue dictionary."""
     return (
-        dd["q"].strip(" "),
+        _get_query(dd["q"]),
         dd["r"].strip(" ") if "r" in dd else NoResponse,
         dd["e"].strip(" ") if "e" in dd else NoResponse,
     )
