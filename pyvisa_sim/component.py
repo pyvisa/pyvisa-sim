@@ -122,31 +122,80 @@ def _split_command_and_suffix(query: str) -> Tuple[str, str]:
     return query, ""
 
 
+def _expand_optional_sections(query: str) -> List[str]:
+    """Expand SCPI bracketed sections into present and omitted variants."""
+    if "[" not in query and "]" not in query:
+        return [query]
+
+    variants: list[str] = [""]
+    cursor = 0
+    while cursor < len(query):
+        start = query.find("[", cursor)
+        close = query.find("]", cursor)
+        if close != -1 and (start == -1 or close < start):
+            raise ValueError("Unmatched closing bracket in SCPI query")
+        if start == -1:
+            variants = [variant + query[cursor:] for variant in variants]
+            break
+
+        end = query.find("]", start + 1)
+        if end == -1:
+            raise ValueError("Unmatched opening bracket in SCPI query")
+
+        optional = query[start + 1 : end]
+        if "[" in optional:
+            raise ValueError("Nested optional sections are not supported in SCPI queries")
+
+        prefix = query[cursor:start]
+        variants = [
+            variant + prefix + choice
+            for variant in variants
+            for choice in ("", optional)
+        ]
+        cursor = end + 1
+
+    seen = set()
+    return [variant for variant in variants if not (variant in seen or seen.add(variant))]
+
+
 def _query_variants_for_scpi(query: str) -> List[str]:
     """Return the set of valid SCPI mnemonic prefixes for a query."""
+    seen = set()
+    normalized = []
     command, suffix = _split_command_and_suffix(query)
     if not command:
         return [query]
 
-    parts = re.findall(r"[A-Za-z0-9]+|[^A-Za-z0-9]+", command)
-    aliases: list[str] = [""]
+    for expanded in _expand_optional_sections(command):
 
-    for part in parts:
-        if re.search(r"[A-Za-z]", part):
-            candidates: list[str] = []
-            for current in aliases:
-                candidates.extend(current + part[:i] for i in range(1, len(part) + 1))
-            aliases = candidates
-        else:
-            aliases = [current + part for current in aliases]
+        parts = re.findall(r"[A-Za-z0-9]+|[^A-Za-z0-9]+", expanded)
+        aliases: list[str] = [""]
 
-    seen = set()
-    normalized = []
-    for alias in aliases:
-        text = (alias.lower() + suffix).strip()
-        if text not in seen:
-            seen.add(text)
-            normalized.append(text)
+        for part in parts:
+            if match := re.fullmatch(r"([A-Za-z]+)([0-9]+)", part):
+                mnemonic, suffix_digits = match.groups()
+                candidates: list[str] = []
+                for current in aliases:
+                    candidates.extend(
+                        current + mnemonic[:i] + suffix_digits
+                        for i in range(1, len(mnemonic) + 1)
+                    )
+                aliases = candidates
+            elif re.search(r"[A-Za-z]", part):
+                candidates = []
+                for current in aliases:
+                    candidates.extend(
+                        current + part[:i] for i in range(1, len(part) + 1)
+                    )
+                aliases = candidates
+            else:
+                aliases = [current + part for current in aliases]
+
+        for alias in aliases:
+            text = (alias.lower() + suffix).strip()
+            if text not in seen:
+                seen.add(text)
+                normalized.append(text)
 
     return normalized
 
