@@ -156,10 +156,13 @@ def _expand_optional_sections(query: str) -> List[str]:
         ]
         cursor = end + 1
 
-    seen = set()
-    return [
-        variant for variant in variants if not (variant in seen or seen.add(variant))
-    ]
+    seen: set[str] = set()
+    normalized: list[str] = []
+    for variant in variants:
+        if variant not in seen:
+            seen.add(variant)
+            normalized.append(variant)
+    return normalized
 
 
 def _query_variants_for_scpi(query: str) -> List[str]:
