@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-from typing import Dict, Tuple
+from typing import Dict, Tuple, cast
 
 import pytest
 
@@ -143,3 +143,176 @@ def test_optional_sections_are_only_expanded_in_scpi_command_part() -> None:
 
     assert "frequency? [SOURce]" in variants
     assert "frequency? [source]" not in variants
+
+
+@pytest.mark.parametrize(
+    "query, want",
+    [
+        ("FREQuency?", ["FREQuency?"]),
+        ("[SOURce:]FREQuency?", ["FREQuency?", "SOURce:FREQuency?"]),
+        ("SOURce[1]:FREQuency?", ["SOURce:FREQuency?", "SOURce1:FREQuency?"]),
+        (
+            "[SOURce:][VOLTage:]FREQuency?",
+            [
+                "FREQuency?",
+                "VOLTage:FREQuency?",
+                "SOURce:FREQuency?",
+                "SOURce:VOLTage:FREQuency?",
+            ],
+        ),
+        ("[]FREQuency?", ["FREQuency?"]),
+    ],
+)
+def test_expand_optional_scpi_sections(query: str, want: list[str]) -> None:
+    assert component._expand_optional_sections(query) == want
+
+
+@pytest.mark.parametrize(
+    "query, message",
+    [
+        ("FREQuency]", "Unmatched closing bracket"),
+        ("[SOURce:FREQuency?", "Unmatched opening bracket"),
+        ("[[SOURce:]FREQuency]", "Nested optional sections"),
+    ],
+)
+def test_expand_optional_scpi_sections_rejects_malformed_queries(
+    query: str, message: str
+) -> None:
+    with pytest.raises(ValueError, match=message):
+        component._expand_optional_sections(query)
+
+
+@pytest.mark.parametrize(
+    "query, digits",
+    [
+        ("SOURce1:FREQuency?", "1"),
+        ("SOURce12:FREQuency?", "12"),
+    ],
+)
+def test_numeric_scpi_mnemonics_preserve_suffix(query: str, digits: str) -> None:
+    variants = component._query_variants_for_scpi(query)
+
+    assert f"sour{digits}:freq?" in variants
+
+
+@pytest.mark.parametrize(
+    "query, want",
+    [
+        ("", [""]),
+        ("BOGUS", ["b", "bo", "bog", "bogu", "bogus"]),
+        ("OUTPut", ["o", "ou", "out", "outp", "outpu", "output"]),
+    ],
+)
+def test_query_variant_edge_cases(query: str, want: list[str]) -> None:
+    variants = component._query_variants_for_scpi(query)
+    assert variants == want
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        b"\xff",
+        b"",
+        b"BOGUS",
+    ],
+)
+def test_scpi_match_normalization_fallback(query: bytes) -> None:
+    comp = parser.Component()
+    comp.add_dialogue("OUTPut", "OK", scpi=True)
+    comp.add_property(
+        "output",
+        "0",
+        ("OUTPut?", "{:d}"),
+        None,
+        {"type": "int"},
+        getter_scpi=True,
+    )
+
+    assert comp._match_dialog(query) is None
+    assert comp._match_getters(query) is None
+
+
+def test_scpi_dialogue_and_getter_support_random_responses() -> None:
+    comp = parser.Component()
+    comp.add_dialogue(
+        "OUTPut",
+        "{RANDOM(1, 1, 1):.0f}",
+        scpi=True,
+    )
+    comp.add_property(
+        "output",
+        "0",
+        ("OUTPut?", "{RANDOM(1, 1, 1):.0f}"),
+        None,
+        {"type": "int"},
+        getter_scpi=True,
+    )
+
+    assert comp._match_dialog(b"outp") == b"1"
+    assert comp._match_getters(b"outp?") == b"1"
+
+
+def test_scpi_normalization_errors_fall_back_to_original_query(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def raise_type_error(query: bytes) -> bytes:
+        raise TypeError("invalid query")
+
+    monkeypatch.setattr(component, "_normalize_scpi_match", raise_type_error)
+    comp = parser.Component()
+    comp.add_dialogue("OUTPut", "OK", scpi=True)
+    comp.add_property(
+        "output",
+        "0",
+        ("OUTPut?", "{:d}"),
+        None,
+        {"type": "int"},
+        getter_scpi=True,
+    )
+
+    assert comp._match_dialog(b"OUTPut") is None
+    assert comp._match_getters(b"OUTPut?") is None
+
+
+def test_channel_exact_and_scpi_getters() -> None:
+    device = parser.Device("dev", b"")
+    channel = parser.Channels(device, ["1"], True)
+    channel.add_property(
+        "exact",
+        "1",
+        ("VALue?", "{:d}"),
+        None,
+        {"type": "int"},
+        getter_scpi=False,
+    )
+    channel.add_property(
+        "scpi",
+        "2",
+        ("SOURce?", "{:d}"),
+        None,
+        {"type": "int"},
+        getter_scpi=True,
+    )
+
+    assert channel.match(b"VALUE?") is None
+    assert channel.match(b"VALue?") == b"1"
+    assert channel.match(b"sour?") == b"2"
+
+
+def test_getter_requires_response() -> None:
+    with pytest.raises(ValueError, match="Response is required but not found"):
+        parser.update_component(
+            "dev",
+            parser.Component(),
+            {"properties": {"output": {"getter": {"q": "OUTPut?"}}}},
+        )
+
+
+def test_eom_requires_read_termination() -> None:
+    with pytest.raises(ValueError, match="No read termination specified"):
+        parser.get_device(
+            "dev",
+            {"eom": {"TCPIP INSTR": {"q": "\n"}}},
+            cast(parser.Loader, None),
+            {},
+        )
