@@ -144,7 +144,9 @@ def _expand_optional_sections(query: str) -> List[str]:
 
         optional = query[start + 1 : end]
         if "[" in optional:
-            raise ValueError("Nested optional sections are not supported in SCPI queries")
+            raise ValueError(
+                "Nested optional sections are not supported in SCPI queries"
+            )
 
         prefix = query[cursor:start]
         variants = [
@@ -155,7 +157,9 @@ def _expand_optional_sections(query: str) -> List[str]:
         cursor = end + 1
 
     seen = set()
-    return [variant for variant in variants if not (variant in seen or seen.add(variant))]
+    return [
+        variant for variant in variants if not (variant in seen or seen.add(variant))
+    ]
 
 
 def _query_variants_for_scpi(query: str) -> List[str]:
@@ -167,7 +171,6 @@ def _query_variants_for_scpi(query: str) -> List[str]:
         return [query]
 
     for expanded in _expand_optional_sections(command):
-
         parts = re.findall(r"[A-Za-z0-9]+|[^A-Za-z0-9]+", expanded)
         aliases: list[str] = [""]
 

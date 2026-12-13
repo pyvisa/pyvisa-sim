@@ -88,9 +88,7 @@ def test_update_component_supports_optional_scpi_query_sections() -> None:
         "dev",
         comp,
         {
-            "dialogues": [
-                {"q": "[SOURce:]FREQuency?", "r": "1 GHz", "scpi": True}
-            ],
+            "dialogues": [{"q": "[SOURce:]FREQuency?", "r": "1 GHz", "scpi": True}],
             "properties": {
                 "frequency": {
                     "default": 100,
@@ -118,9 +116,7 @@ def test_update_component_supports_numeric_scpi_query_mnemonics() -> None:
         "dev",
         comp,
         {
-            "dialogues": [
-                {"q": "SOURce1:FREQuency?", "r": "1 GHz", "scpi": True}
-            ],
+            "dialogues": [{"q": "SOURce1:FREQuency?", "r": "1 GHz", "scpi": True}],
         },
     )
 
@@ -138,12 +134,8 @@ def test_update_channel_supports_optional_scpi_query_sections() -> None:
 
 
 def test_nested_optional_scpi_query_sections_raise() -> None:
-    with pytest.raises(
-        ValueError, match="Nested optional sections are not supported"
-    ):
-        parser.Component().add_dialogue(
-            "[[SOURce:]FREQuency]? ", "1 GHz", scpi=True
-        )
+    with pytest.raises(ValueError, match="Nested optional sections are not supported"):
+        parser.Component().add_dialogue("[[SOURce:]FREQuency]? ", "1 GHz", scpi=True)
 
 
 def test_optional_sections_are_only_expanded_in_scpi_command_part() -> None:
