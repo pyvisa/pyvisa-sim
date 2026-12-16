@@ -165,6 +165,14 @@ def _expand_optional_sections(query: str) -> List[str]:
     return normalized
 
 
+def _lowercase_outside_placeholders(text: str) -> str:
+    """Lower-case SCPI text while preserving format placeholders exactly."""
+    return "".join(
+        part if part.startswith("{") and part.endswith("}") else part.lower()
+        for part in re.split(r"(\{[^{}]+\})", text)
+    )
+
+
 def _query_variants_for_scpi(query: str) -> List[str]:
     """Return the set of valid SCPI mnemonic prefixes for a query."""
     seen = set()
@@ -174,11 +182,16 @@ def _query_variants_for_scpi(query: str) -> List[str]:
         return [query]
 
     for expanded in _expand_optional_sections(command):
-        parts = re.findall(r"[A-Za-z0-9]+|[^A-Za-z0-9]+", expanded)
+        parts = re.findall(
+            r"\{[^{}]+\}|[A-Za-z0-9]+|[^A-Za-z0-9{}]+",
+            expanded,
+        )
         aliases: list[str] = [""]
 
         for part in parts:
-            if match := re.fullmatch(r"([A-Za-z]+)([0-9]+)", part):
+            if re.fullmatch(r"\{[^{}]+\}", part):
+                aliases = [current + part for current in aliases]
+            elif match := re.fullmatch(r"([A-Za-z]+)([0-9]+)", part):
                 mnemonic, suffix_digits = match.groups()
                 candidates: list[str] = []
                 for current in aliases:
@@ -198,7 +211,7 @@ def _query_variants_for_scpi(query: str) -> List[str]:
                 aliases = [current + part for current in aliases]
 
         for alias in aliases:
-            text = (alias.lower() + suffix).strip()
+            text = (_lowercase_outside_placeholders(alias) + suffix).strip()
             if text not in seen:
                 seen.add(text)
                 normalized.append(text)
@@ -222,7 +235,7 @@ def _normalize_scpi_match(query):
         return _normalize_scpi_match(text).encode("utf-8")
 
     command, suffix = _split_command_and_suffix(query)
-    return f"{command.lower()}{suffix}"
+    return f"{_lowercase_outside_placeholders(command)}{suffix}"
 
 
 def random_response(response: str) -> str:
@@ -452,12 +465,18 @@ class Component:
         if setter_triplet:
             query, response_, error = setter_triplet
             variants = _query_variants_for_scpi(query) if setter_scpi else [query]
+            if setter_scpi:
+                variants = list(reversed(variants))
             for alias in variants:
                 self._setters.append(
                     (
                         name,
                         stringparser.Parser(
-                            alias if not setter_scpi else alias.lower()
+                            (
+                                alias
+                                if not setter_scpi
+                                else _lowercase_outside_placeholders(alias)
+                            )
                         ),
                         to_bytes(response_),
                         to_bytes(error),

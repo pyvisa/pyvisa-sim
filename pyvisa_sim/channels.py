@@ -19,6 +19,7 @@ from .component import (
     Property,
     Responses,
     T,
+    _lowercase_outside_placeholders,
     _normalize_scpi_match,
     _query_variants_for_scpi,
     to_bytes,
@@ -63,17 +64,22 @@ class ChannelProperty(Property[T]):
 V = TypeVar("V")
 
 
-class ChDict(Dict[str, Dict[bytes, V]]):
+class ChDict(Dict[str | int, Dict[bytes, V]]):
     """Default dict like creating specialized command sets for a channel."""
 
-    def __missing__(self, key: str) -> Dict[bytes, V]:
+    def __init__(self, *args, normalize: bool = False, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self.normalize = normalize
+
+    def __missing__(self, key: str | int) -> Dict[bytes, V]:
         """Create a channel specialized version of the mapping found in __default__."""
-        return {
-            k.decode("utf-8", errors="surrogateescape")
-            .format(ch_id=key)
-            .encode("utf-8", errors="surrogateescape"): v
-            for k, v in self["__default__"].items()
-        }
+        specialized = {}
+        for k, v in self["__default__"].items():
+            formatted = k.decode("utf-8", errors="surrogateescape").format(ch_id=key)
+            if self.normalize:
+                formatted = _normalize_scpi_match(formatted)
+            specialized[formatted.encode("utf-8", errors="surrogateescape")] = v
+        return specialized
 
 
 class Channels(Component):
@@ -83,16 +89,16 @@ class Channels(Component):
     #: the query or if it is pre-selected by a previous command.
     can_select: bool
 
-    def __init__(self, device: "Device", ids: List[str], can_select: bool):
+    def __init__(self, device: "Device", ids: List[str | int], can_select: bool):
         super(Channels, self).__init__()
         self.can_select: bool = can_select
         self._selected = None
         self._device = device
         self._ids = ids
         self._getters = ChDict(__default__={})
-        self._getters_scpi = ChDict(__default__={})
+        self._getters_scpi = ChDict(__default__={}, normalize=True)
         self._dialogues = ChDict(__default__={})
-        self._dialogues_scpi = ChDict(__default__={})
+        self._dialogues_scpi = ChDict(__default__={}, normalize=True)
 
     def reset(self) -> None:
         """Clear the channel selection and restore every channel's properties."""
@@ -162,12 +168,18 @@ class Channels(Component):
         if setter_triplet:
             query, response_, error = setter_triplet
             variants = _query_variants_for_scpi(query) if setter_scpi else [query]
+            if setter_scpi:
+                variants = list(reversed(variants))
             for alias in variants:
                 self._setters.append(
                     (
                         name,
                         stringparser.Parser(
-                            alias if not setter_scpi else alias.lower()
+                            (
+                                alias
+                                if not setter_scpi
+                                else _lowercase_outside_placeholders(alias)
+                            )
                         ),
                         to_bytes(response_),
                         to_bytes(error),
@@ -227,26 +239,26 @@ class Channels(Component):
     #: Currently active channel, this can either reflect the currently
     #: selected channel on the device or the currently inspected possible
     #: when attempting to match.
-    _selected: Optional[str]
+    _selected: Optional[str | int]
 
     #: Reference to the parent device from which we might need to query and
     #: set the current selected channel
     _device: "Device"
 
     #: Ids of the activated channels.
-    _ids: List[str]
+    _ids: List[str | int]
 
     #: Dialogues organized by channel IDs
-    _dialogues: Dict[str, Dict[bytes, bytes | Literal[Responses.NO]]]  # type: ignore
+    _dialogues: Dict[str | int, Dict[bytes, bytes | Literal[Responses.NO]]]  # type: ignore
 
     #: SCPI dialogues organized by channel ID
-    _dialogues_scpi: Dict[str, Dict[bytes, bytes | Literal[Responses.NO]]]  # type: ignore
+    _dialogues_scpi: Dict[str | int, Dict[bytes, bytes | Literal[Responses.NO]]]  # type: ignore
 
     #: Getters organized by channel ID
-    _getters: Dict[str, Dict[bytes, Tuple[str, str]]]  # type: ignore
+    _getters: Dict[str | int, Dict[bytes, Tuple[str, str]]]  # type: ignore
 
     #: SCPI getters organized by channel ID
-    _getters_scpi: Dict[str, Dict[bytes, Tuple[str, str]]]  # type: ignore
+    _getters_scpi: Dict[str | int, Dict[bytes, Tuple[str, str]]]  # type: ignore
 
     def _match_setters(self, query: bytes) -> Optional[OptionalBytes]:
         """Try to find a match"""
@@ -265,7 +277,15 @@ class Channels(Component):
 
             try:
                 if isinstance(parsed, dict) and "ch_id" in parsed:
-                    self._selected = parsed["ch_id"]
+                    captured_id = str(parsed["ch_id"])
+                    self._selected = next(
+                        (
+                            channel_id
+                            for channel_id in self._ids
+                            if str(channel_id).lower() == captured_id.lower()
+                        ),
+                        captured_id,
+                    )
                     self._properties[name].set_value(str(parsed["0"]))
                 else:
                     self._properties[name].set_value(str(parsed))

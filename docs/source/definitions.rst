@@ -153,6 +153,24 @@ This definition matches both ``FREQuency?`` and ``SOURce:FREQuency?``.
 Numeric suffixes remain part of the mnemonic, so ``SOURce1:FREQuency?`` also
 accepts abbreviated forms such as ``SOUR1:FREQ?``.
 
+For channel-aware queries, use ``{ch_id}`` as a replacement field. The field is
+preserved literally and only the SCPI mnemonic portions are abbreviated:
+
+.. code-block:: yaml
+
+    channels:
+      channel:
+        can_select: true
+        ids: [1, 2]
+        dialogues:
+          - q: "CHANnel{ch_id}:FREQuency?"
+            r: "1000000"
+            scpi: true
+
+This matches commands such as ``CHANnel1:FREQuency?``,
+``CH1:FREQ?``, and ``channel2:frequency?``. Channel IDs are substituted after
+SCPI mnemonic expansion and are not treated as SCPI abbreviations.
+
 properties
 ~~~~~~~~~~
 

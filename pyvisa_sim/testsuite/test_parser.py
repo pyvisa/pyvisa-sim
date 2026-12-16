@@ -146,6 +146,84 @@ def test_optional_sections_are_only_expanded_in_scpi_command_part() -> None:
 
 
 @pytest.mark.parametrize(
+    "query, short_variant, long_variant, placeholder",
+    [
+        (
+            "CHANnel{ch_id}:FREQuency?",
+            "chan{ch_id}:freq?",
+            "channel{ch_id}:frequency?",
+            "{ch_id}",
+        ),
+        (
+            "CHANnel{CH_ID}:FREQuency?",
+            "chan{CH_ID}:freq?",
+            "channel{CH_ID}:frequency?",
+            "{CH_ID}",
+        ),
+    ],
+)
+def test_scpi_channel_placeholder_is_preserved(
+    query: str, short_variant: str, long_variant: str, placeholder: str
+) -> None:
+    variants = component._query_variants_for_scpi(query)
+
+    assert short_variant in variants
+    assert long_variant in variants
+    assert all(placeholder in variant for variant in variants)
+    assert component._lowercase_outside_placeholders(query) == (
+        f"channel{placeholder}:frequency?"
+    )
+
+
+@pytest.mark.parametrize(
+    "channel_id, query",
+    [
+        ("1", b"chan1:freq?"),
+        ("A", b"CHANNELA:FREQUENCY?"),
+    ],
+)
+def test_scpi_channel_placeholder_matches_channel_ids(
+    channel_id: str, query: bytes
+) -> None:
+    device = parser.Device("dev", b"")
+    channel = parser.Channels(device, [channel_id], True)
+    channel.add_dialogue(
+        "CHANnel{ch_id}:FREQuency?",
+        "OK",
+        scpi=True,
+    )
+
+    assert channel.match(query) == b"OK"
+
+
+@pytest.mark.parametrize(
+    "channel_id, set_query, get_query",
+    [
+        (1, b"channel1:power 7", b"channel1:power?"),
+        (1, b"chan1:pow 7", b"chan1:pow?"),
+        ("A", b"CHANNELA:POWER 7", b"CHANNELA:POWER?"),
+    ],
+)
+def test_scpi_channel_placeholder_setter_preserves_id(
+    channel_id: str | int, set_query: bytes, get_query: bytes
+) -> None:
+    device = parser.Device("dev", b"")
+    channel = parser.Channels(device, [channel_id], True)
+    channel.add_property(
+        "power",
+        "0",
+        ("CHANnel{ch_id}:POWer?", "{:d}"),
+        ("CHANnel{ch_id}:POWer {:d}", "OK", "ERROR"),
+        {"type": "int"},
+        getter_scpi=True,
+        setter_scpi=True,
+    )
+
+    assert channel.match(set_query) == b"OK"
+    assert channel.match(get_query) == b"7"
+
+
+@pytest.mark.parametrize(
     "query, want",
     [
         ("FREQuency?", ["FREQuency?"]),
