@@ -1,0 +1,2 @@
+Add support for SCPI-compatible command definitions, including mixed-case
+mnemonics, abbreviated prefixes, optional query sections, and numeric suffixes.
