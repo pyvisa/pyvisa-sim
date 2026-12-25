@@ -11,7 +11,7 @@ on:
       - ready_for_review
 
 jobs:
-    label-pre-commit-ci-pr: 
+  label-pre-commit-ci-pr: 
      if: >- 
        ${{ 
          github.event.pull_request.user.login == 'pre-commit-ci[bot]' && 
