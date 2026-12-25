@@ -110,18 +110,20 @@ def to_bytes(val):
 T = TypeVar("T", int, float, str)
 
 
+_NUMBER = r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?"
+_RANDOM = rf"RANDOM\(({_NUMBER}), ({_NUMBER}), (\d+)\)"
+
+
 def random_response(response: str) -> str:
     """
     Return a response containing one or more random values.
     """
-    random_directive = re.findall(
-        r"{RANDOM\((\d*.\d*), (\d*.\d*), (\d*)\).*}", response
-    )
+    random_directive = re.findall(rf"{{{_RANDOM}.*}}", response)
     if len(random_directive) == 0:
         raise Exception(
             "pyvisa-sim: Wrong RANDOM directive, see documentation for correct usage."
         )
-    response = re.sub(r"RANDOM\((\d*.\d*), (\d*.\d*), (\d*)\)", "", response)
+    response = re.sub(_RANDOM, "", response)
     min_value, max_value, num_of_results = random_directive[0]
     output_str = []
     for i in range(int(num_of_results)):
