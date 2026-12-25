@@ -110,7 +110,7 @@ def to_bytes(val):
 T = TypeVar("T", int, float, str)
 
 
-_NUMBER = r"[-+]?\d+(?:\.\d*)?|[-+]?\.\d+"
+_NUMBER = r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?"
 _RANDOM = rf"RANDOM\(({_NUMBER}), ({_NUMBER}), (\d+)\)"
 
 

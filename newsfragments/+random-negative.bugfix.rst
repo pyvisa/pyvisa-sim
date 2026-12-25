@@ -1,1 +1,1 @@
-Accept negative decimals in the RANDOM directive.
+Accept negative decimals and scientific notation in the RANDOM directive.
