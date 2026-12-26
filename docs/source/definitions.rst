@@ -113,6 +113,63 @@ response will be given by the device as well.
 
 You can have as many items as you want.
 
+SCPI-compatible commands
+~~~~~~~~~~~~~~~~~~~~~~~
+
+If the command follows SCPI conventions, you can add ``scpi: true`` to a
+``dialogues`` entry, a property getter or a property setter to make the command
+match case-insensitively and accept valid mnemonic prefix abbreviations.
+
+.. code-block:: yaml
+
+    dialogues:
+      - q: ":VOLTage:IMMediate:AMPLitude?"
+        r: "+1.00000000E+00"
+        scpi: true
+
+    properties:
+      voltage:
+        getter:
+          q: ":VOLTage:IMMediate:AMPLitude?"
+          r: "{:+.8E}"
+          scpi: true
+        setter:
+          q: ":VOLTage:IMMediate:AMPLitude {:.3f}"
+          scpi: true
+
+A command such as ``:voltage:immediate:amplitude?`` or the abbreviated form
+``:volt:imm:ampl?`` will therefore match the same definition.
+
+Bracketed sections in a SCPI query are optional. For example:
+
+.. code-block:: yaml
+
+    dialogues:
+      - q: "[SOURce:]FREQuency?"
+        r: "1000000"
+        scpi: true
+
+This definition matches both ``FREQuency?`` and ``SOURce:FREQuency?``.
+Numeric suffixes remain part of the mnemonic, so ``SOURce1:FREQuency?`` also
+accepts abbreviated forms such as ``SOUR1:FREQ?``.
+
+For channel-aware queries, use ``{ch_id}`` as a replacement field. The field is
+preserved literally and only the SCPI mnemonic portions are abbreviated:
+
+.. code-block:: yaml
+
+    channels:
+      channel:
+        can_select: true
+        ids: [1, 2]
+        dialogues:
+          - q: "CHANnel{ch_id}:FREQuency?"
+            r: "1000000"
+            scpi: true
+
+This matches commands such as ``CHANnel1:FREQuency?``,
+``CH1:FREQ?``, and ``channel2:frequency?``. Channel IDs are substituted after
+SCPI mnemonic expansion and are not treated as SCPI abbreviations.
 
 properties
 ~~~~~~~~~~
