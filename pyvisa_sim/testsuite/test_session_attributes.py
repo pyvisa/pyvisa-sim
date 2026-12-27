@@ -3,7 +3,7 @@ import pytest
 
 import pyvisa
 from pyvisa import rname
-from pyvisa.constants import ResourceAttribute
+from pyvisa.constants import ResourceAttribute, StatusCode
 from pyvisa_sim.sessions.session import Session
 
 
@@ -13,6 +13,39 @@ def _session(resource_name):
     return cls(0, resource_name, parsed)
 
 
+# One resource name, on board 2, for each supported type of session.
+RESOURCE_NAMES = [
+    "ASRL2::INSTR",
+    "GPIB2::8::INSTR",
+    "TCPIP2::localhost::inst0::INSTR",
+    "TCPIP2::localhost::5025::SOCKET",
+    "USB2::0x1111::0x2222::SN42::0::INSTR",
+    "USB2::0x1111::0x2222::SN42::0::RAW",
+]
+
+
+def test_all_session_types_are_covered():
+    covered = {
+        (parsed.interface_type_const, parsed.resource_class)
+        for parsed in map(rname.parse_resource_name, RESOURCE_NAMES)
+    }
+
+    assert covered == set(Session._session_classes)
+
+
+@pytest.mark.parametrize("resource_name", RESOURCE_NAMES)
+def test_common_attributes(resource_name):
+    session = _session(resource_name)
+
+    assert session.get_attribute(ResourceAttribute.interface_number)[0] == 2
+    # The default termination character is a line feed.
+    assert session.get_attribute(ResourceAttribute.termchar)[0] == ord("\n")
+
+    status = session.set_attribute(ResourceAttribute.termchar, ord("\r"))
+    assert status == StatusCode.success
+    assert session.get_attribute(ResourceAttribute.termchar)[0] == ord("\r")
+
+
 @pytest.mark.parametrize("board", [0, 2])
 def test_gpib_attributes(board):
     session = _session(f"GPIB{board}::8::3::INSTR")
@@ -20,8 +53,6 @@ def test_gpib_attributes(board):
     assert session.get_attribute(ResourceAttribute.interface_number)[0] == board
     assert session.get_attribute(ResourceAttribute.gpib_primary_address)[0] == 8
     assert session.get_attribute(ResourceAttribute.gpib_secondary_address)[0] == 3
-    # The termination character does not depend on the board: default is line feed.
-    assert session.get_attribute(ResourceAttribute.termchar)[0] == ord("\n")
 
 
 @pytest.mark.parametrize("resource_class", ["INSTR", "RAW"])
