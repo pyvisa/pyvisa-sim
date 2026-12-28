@@ -118,7 +118,7 @@ SCPI-compatible commands
 
 If the command follows SCPI conventions, you can add ``scpi: true`` to a
 ``dialogues`` entry, a property getter or a property setter to make the command
-match case-insensitively and accept valid mnemonic prefix abbreviations.
+match case-insensitively and accept valid mnemonic prefix abbreviations. Upper case characters are mandatory while lower case characters are optional.
 
 .. code-block:: yaml
 
