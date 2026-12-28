@@ -16,7 +16,9 @@ class GPIBInstrumentSession(session.MessageBasedSession):
     parsed: rname.GPIBInstr
 
     def after_parsing(self) -> None:
-        self.attrs[constants.ResourceAttribute.termchar] = int(self.parsed.board)
+        self.attrs[constants.ResourceAttribute.interface_number] = int(
+            self.parsed.board
+        )
         self.attrs[constants.ResourceAttribute.gpib_primary_address] = int(
             self.parsed.primary_address
         )
