@@ -61,6 +61,7 @@
     "ruff",
     "mypy",
     "types-PyYAML",
+    "pytest",
   ]
   test = [
     "pytest",
