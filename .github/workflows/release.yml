@@ -27,7 +27,7 @@ jobs:
           python -m build . -s
       - name: Test sdist
         run: |
-          pip install pytest
+          pip install --group test
           pip install dist/*.tar.gz
           python -X dev -m pytest --pyargs pyvisa_sim
       - name: Store artifacts
@@ -55,7 +55,7 @@ jobs:
           python -m build . -w
       - name: Test wheel
         run: |
-          pip install pytest
+          pip install --group test
           pip install dist/*.whl
           python -X dev -m pytest --pyargs pyvisa_sim
       - name: Store artifacts
