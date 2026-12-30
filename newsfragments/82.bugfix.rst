@@ -1,0 +1,2 @@
+Discard unread responses and incomplete input of a simulated device when its last
+session is closed.
