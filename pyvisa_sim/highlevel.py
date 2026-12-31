@@ -193,12 +193,21 @@ class SimVisaLibrary(highlevel.VisaLibraryBase):
 
         """
         try:
-            del self.sessions[session]  # type: ignore
-            return constants.StatusCode.success
+            closed = self.sessions.pop(session)  # type: ignore
         except KeyError:
             return self.handle_return_value(
                 session, constants.StatusCode.error_invalid_object
             )
+
+        # The resource manager is registered in sessions too, but has no device.
+        # The buffers belong to the device, so keep them while it is still in use.
+        device = getattr(closed, "device", None)
+        if device is not None and not any(
+            getattr(other, "device", None) is device
+            for other in list(self.sessions.values())
+        ):
+            device.clear_buffers()
+        return constants.StatusCode.success
 
     def open_default_resource_manager(
         self,

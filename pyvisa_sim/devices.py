@@ -147,6 +147,10 @@ class Device(Component):
             register.clear()
         for queue in self._error_queues.values():
             queue.clear()
+        self.clear_buffers()
+
+    def clear_buffers(self) -> None:
+        """Discard pending input and unread responses."""
         self._input_buffer.clear()
         self._output_buffers.clear()
 

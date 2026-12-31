@@ -70,6 +70,28 @@ def test_reset_clears_pending_io_and_errors(resource_manager):
         assert queue.query(":SYST:ERR?") == "0, No Error"
 
 
+def test_close_discards_pending_io(resource_manager):
+    settings = {"read_termination": "\n", "write_termination": "\n", "timeout": 100}
+
+    with resource_manager.open_resource("GPIB::9::INSTR", **settings) as inst:
+        inst.write("*IDN?")  # Leave its response unread.
+        inst.write_raw(b"partial")
+
+    with resource_manager.open_resource("GPIB::9::INSTR", **settings) as inst:
+        with pytest.raises(VisaIOError):
+            inst.read()
+        assert inst.query("*IDN?") == "SCPI,MOCK,VERSION_1.0"
+
+
+def test_close_keeps_pending_io_of_other_sessions(resource_manager):
+    settings = {"read_termination": "\n", "write_termination": "\n"}
+
+    with resource_manager.open_resource("GPIB::9::INSTR", **settings) as inst:
+        inst.write("*IDN?")
+        resource_manager.open_resource("GPIB::9::INSTR", **settings).close()
+        assert inst.read() == "SCPI,MOCK,VERSION_1.0"
+
+
 @pytest.mark.parametrize(
     "resource",
     [
